@@ -7,6 +7,26 @@ const { requireProvider } = require("../middleware/auth");
 const router = express.Router();
 
 // ======================================================
+// IMAGE CHECK
+// Checks the file's actual bytes, not its label: the Flutter app
+// sends photos as "application/octet-stream", and labels can be faked.
+// ======================================================
+
+function isImage(buffer) {
+  if (!buffer || buffer.length < 12) return false;
+  const hex = buffer.subarray(0, 12).toString("hex");
+  const ascii = buffer.subarray(0, 12).toString("latin1");
+  return (
+    hex.startsWith("ffd8ff") ||                                  // JPEG
+    hex.startsWith("89504e470d0a1a0a") ||                        // PNG
+    ascii.startsWith("GIF87a") || ascii.startsWith("GIF89a") ||  // GIF
+    (ascii.startsWith("RIFF") && ascii.slice(8, 12) === "WEBP") || // WebP
+    (ascii.slice(4, 8) === "ftyp" &&                             // HEIC/HEIF/AVIF (iPhone)
+      /^(heic|heix|hevc|heim|heis|mif1|msf1|avif)$/.test(ascii.slice(8, 12)))
+  );
+}
+
+// ======================================================
 // MULTER CONFIGURATION
 // ======================================================
 
@@ -23,12 +43,8 @@ const upload = multer({
       mimetype: file.mimetype,
     });
 
-    // Only accept images
-    if (file.mimetype && file.mimetype.startsWith("image/")) {
-      return cb(null, true);
-    }
-
-    cb(new Error("Only image files are allowed"));
+    // Real check happens on the file bytes (isImage) after upload
+    cb(null, true);
   },
 });
 
@@ -80,6 +96,17 @@ router.post(
         return res.status(400).json({
           success: false,
           message: "Maximum 3 images are allowed",
+        });
+      }
+
+      // ==================================================
+      // IMAGES ONLY
+      // ==================================================
+
+      if (req.files.some((file) => !isImage(file.buffer))) {
+        return res.status(400).json({
+          success: false,
+          message: "Only image files (JPG, PNG, WebP, HEIC) are allowed",
         });
       }
 
