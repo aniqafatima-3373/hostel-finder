@@ -1,7 +1,7 @@
 const nodemailer = require("nodemailer");
 
-// Temporary storage for verification codes
-// email -> { code, expiresAt }
+// Verification codes stored in Firestore (serverless-safe)
+// verificationCodes/{email} -> { code, expiresAt }
 const db = require("../config/firebase");
 const codesRef = db.collection("verificationCodes");
 
@@ -59,13 +59,10 @@ exports.sendVerificationCode = async (req, res) => {
       Date.now() + 5 * 60 * 1000;
 
     // Store code
-    verificationCodes.set(
-      email.toLowerCase(),
-      {
-        code,
-        expiresAt,
-      }
-    );
+    await codesRef.doc(email.toLowerCase()).set({
+      code,
+      expiresAt,
+    });
 
     // -------------------------------
     // Send email
@@ -167,10 +164,10 @@ exports.verifyVerificationCode = async (
       });
     }
 
-    const savedData =
-      verificationCodes.get(
-        email.toLowerCase()
-      );
+    const codeDoc = await codesRef
+      .doc(email.toLowerCase())
+      .get();
+    const savedData = codeDoc.exists ? codeDoc.data() : null;
 
     // No code found
     if (!savedData) {
@@ -184,9 +181,7 @@ exports.verifyVerificationCode = async (
     // Check expiration
     if (Date.now() > savedData.expiresAt) {
 
-      verificationCodes.delete(
-        email.toLowerCase()
-      );
+      await codesRef.doc(email.toLowerCase()).delete();
 
       return res.status(400).json({
         success: false,
@@ -204,9 +199,7 @@ exports.verifyVerificationCode = async (
     }
 
     // Code is correct
-    verificationCodes.delete(
-      email.toLowerCase()
-    );
+    await codesRef.doc(email.toLowerCase()).delete();
 
     return res.status(200).json({
       success: true,
