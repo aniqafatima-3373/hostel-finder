@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "960868243163",
+    "project_id": "hostel-finder-e4aef",
+    "storage_bucket": "hostel-finder-e4aef.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:960868243163:android:02b12057572413802ddefe",
+        "android_client_info": {
+          "package_name": "com.example.hostel_finder_frontend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAqpVGdKunvZQG6JzwpDtDFkCnXbJYHEj8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,140 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class ApiService {
+  static const String baseUrl = "https://hostel-finder-fl9tosmhl-fyp-team5.vercel.app";
+
+  // ======================================================
+  // 🔥 GET APPROVED HOSTELS
+  // ======================================================
+  static Future<List<dynamic>> getHostels() async {
+    try {
+      final response = await http.get(
+        Uri.parse("$baseUrl/hostels"),
+        headers: {"Content-Type": "application/json"},
+      );
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        print("Server Error: ${response.statusCode}");
+        return [];
+      }
+    } catch (e) {
+      print("API Error: $e");
+      return [];
+    }
+  }
+
+  // ======================================================
+  // 🔥 GET MY HOSTELS (PROVIDER)
+  // ======================================================
+  static Future<List<dynamic>> getMyHostels(String email) async {
+    try {
+      final response = await http.get(
+        Uri.parse("$baseUrl/hostels/my/list?email=$email"),
+      );
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        print("Error: ${response.body}");
+        return [];
+      }
+    } catch (e) {
+      print("API Error: $e");
+      return [];
+    }
+  }
+
+  // ======================================================
+  // 🔥 GET SINGLE HOSTEL (FIXED - YOU WERE MISSING THIS)
+  // ======================================================
+  static Future<dynamic> getHostelById(String id) async {
+    try {
+      final response = await http.get(
+        Uri.parse("$baseUrl/hostels/$id"),
+        headers: {"Content-Type": "application/json"},
+      );
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        print("Get Hostel Error: ${response.body}");
+        return null;
+      }
+    } catch (e) {
+      print("GetById Error: $e");
+      return null;
+    }
+  }
+
+  // ======================================================
+  // 🔥 DELETE HOSTEL
+  // ======================================================
+  static Future<void> deleteHostel(String id) async {
+    try {
+      await http.delete(
+        Uri.parse("$baseUrl/hostels/$id"),
+      );
+    } catch (e) {
+      print("Delete Error: $e");
+    }
+  }
+
+  // ======================================================
+  // 🔥 GET EDIT REQUESTS (ADMIN)
+  // ======================================================
+  static Future<List<dynamic>> getEditRequests() async {
+    try {
+      final response = await http.get(
+        Uri.parse("$baseUrl/hostels"),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+
+        return data
+            .where((h) => h["status"] == "update_pending")
+            .toList();
+      }
+
+      return [];
+    } catch (e) {
+      print("Edit Requests Error: $e");
+      return [];
+    }
+  }
+
+  // ======================================================
+  // 🔥 APPROVE EDIT REQUEST
+  // ======================================================
+  static Future<bool> approveEdit(String id) async {
+    try {
+      final response = await http.patch(
+        Uri.parse("$baseUrl/hostels/approve-edit/$id"),
+      );
+
+      return response.statusCode == 200;
+    } catch (e) {
+      print("Approve Edit Error: $e");
+      return false;
+    }
+  }
+
+  // ======================================================
+  // 🔥 APPROVE NEW HOSTEL
+  // ======================================================
+  static Future<bool> approveHostel(String id) async {
+    try {
+      final response = await http.patch(
+        Uri.parse("$baseUrl/hostels/approve/$id"),
+      );
+
+      return response.statusCode == 200;
+    } catch (e) {
+      print("Approve Error: $e");
+      return false;
+    }
+  }
+}
