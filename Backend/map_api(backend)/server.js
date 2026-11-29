@@ -36,6 +36,27 @@ app.get("/", (req, res) => {
 });
 
 // ======================================================
+// HEALTH: shows which env vars are missing (values never shown)
+// ======================================================
+
+app.get("/health", (req, res) => {
+  const required = [
+    "FIREBASE_SERVICE_ACCOUNT",
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET",
+    "EMAIL_USER",
+    "EMAIL_PASSWORD",
+  ];
+  const missing = required.filter((k) => !process.env[k]);
+  let firebaseJsonValid = false;
+  try {
+    firebaseJsonValid = !!JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "null");
+  } catch (e) {}
+  res.json({ ok: missing.length === 0 && firebaseJsonValid, missing, firebaseJsonValid });
+});
+
+// ======================================================
 // START SERVER
 // ======================================================
 
