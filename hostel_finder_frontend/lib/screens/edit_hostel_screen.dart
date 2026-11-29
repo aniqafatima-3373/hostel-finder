@@ -150,6 +150,9 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
       final List<XFile> picked =
           await imagePicker.pickMultiImage(
         imageQuality: 80,
+        // Keep uploads small (Vercel limit is 4.5 MB per request)
+        maxWidth: 1200,
+        maxHeight: 1200,
       );
 
       if (picked.isEmpty) {
