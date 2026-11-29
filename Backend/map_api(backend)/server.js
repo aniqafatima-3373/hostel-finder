@@ -27,14 +27,7 @@ app.use("/upload", uploadRoutes);
 
 app.use("/provider", providerRoutes);
 
-app.get("/debug-env", (req, res) => {
-  res.json({
-    cloudName: !!process.env.CLOUDINARY_CLOUD_NAME,
-    apiKey: !!process.env.CLOUDINARY_API_KEY,
-    apiSecret: !!process.env.CLOUDINARY_API_SECRET,
-    emailUser: !!process.env.EMAIL_USER,
-  });
-});
+
 
 // ======================================================
 // HOME
