@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
+import '../services/api_service.dart';
 import 'package:http/http.dart' as http;
 
 import 'provider_dashboard_screen.dart';
@@ -73,6 +75,18 @@ class _ProviderAuthScreenState extends State<ProviderAuthScreen> {
         email: email,
         password: password,
       );
+
+      // Student accounts can't use the provider dashboard
+      if (await ApiService.getStudentProfile() != null) {
+        await _auth.signOut();
+        showMessage("This is a student account. Please use a provider account.");
+        if (mounted) {
+          setState(() {
+            isLoading = false;
+          });
+        }
+        return;
+      }
 
       showMessage("Login Successful");
 

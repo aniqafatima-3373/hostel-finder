@@ -194,7 +194,7 @@ exports.verifyVerificationCode = async (
     const savedData = codeDoc.exists ? codeDoc.data() : null;
 
     // No code found
-    if (!savedData) {
+    if (!savedData || !savedData.code) {
       return res.status(400).json({
         success: false,
         message:
@@ -241,8 +241,11 @@ exports.verifyVerificationCode = async (
       });
     }
 
-    // Code is correct
-    await codesRef.doc(email.toLowerCase()).delete();
+    // Code is correct: remember the email was verified
+    // (student registration checks this)
+    await codesRef.doc(email.toLowerCase()).set({
+      verifiedAt: Date.now(),
+    });
 
     return res.status(200).json({
       success: true,

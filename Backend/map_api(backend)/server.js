@@ -5,6 +5,8 @@ const cors = require("cors");
 const hostelRoutes = require("./routes/hostelRoutes");
 const providerRoutes = require("./routes/providerRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
+const studentRoutes = require("./routes/studentRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
 
 const app = express();
 
@@ -26,6 +28,14 @@ app.use("/upload", uploadRoutes);
 // ======================================================
 
 app.use("/provider", providerRoutes);
+
+// ======================================================
+// STUDENT + REVIEW ROUTES
+// ======================================================
+
+app.use("/student", studentRoutes);
+
+app.use("/reviews", reviewRoutes);
 
 // ======================================================
 // HOME

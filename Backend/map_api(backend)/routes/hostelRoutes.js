@@ -5,11 +5,15 @@ const router = express.Router();
 const hostelController =
   require("../controllers/hostelController");
 
+const reviewController =
+  require("../controllers/reviewController");
+
 const {
   optionalAuth,
   requireAdmin,
   requireProvider,
-  requireProviderOrAdmin
+  requireProviderOrAdmin,
+  requireStudent
 } = require("../middleware/auth");
 
 // Provider routes: header  Authorization: Bearer <Firebase ID token>
@@ -82,6 +86,17 @@ router.patch(
 
 
 // ======================================================
+// FILL MISSING ADDRESSES (admin)
+// POST /hostels/addresses/backfill
+// ======================================================
+router.post(
+  "/addresses/backfill",
+  requireAdmin,
+  hostelController.backfillAddresses
+);
+
+
+// ======================================================
 // GET SINGLE HOSTEL
 // GET /hostels/:id
 // ======================================================
@@ -111,6 +126,31 @@ router.delete(
   "/:id",
   requireProviderOrAdmin,
   hostelController.deleteHostel
+);
+
+
+// ======================================================
+// REVIEWS
+// GET    /hostels/:id/reviews        (public)
+// POST   /hostels/:id/reviews        (student login)
+// DELETE /hostels/:id/reviews/mine   (student login)
+// ======================================================
+router.get(
+  "/:id/reviews",
+  optionalAuth,
+  reviewController.getReviews
+);
+
+router.post(
+  "/:id/reviews",
+  requireStudent,
+  reviewController.addReview
+);
+
+router.delete(
+  "/:id/reviews/mine",
+  requireStudent,
+  reviewController.deleteMyReview
 );
 
 

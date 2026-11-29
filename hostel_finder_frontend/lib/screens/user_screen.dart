@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -6,6 +7,7 @@ import '../services/api_service.dart';
 import 'search_screen.dart';
 import 'provider_auth_screen.dart';
 import 'filter_detail_screen.dart';
+import 'student_auth_screen.dart';
 
 class UserScreen extends StatefulWidget {
   const UserScreen({super.key});
@@ -214,6 +216,64 @@ class _UserScreenState extends State<UserScreen> {
   }
 
   // =====================================
+  // STUDENT ACCOUNT (login / logout)
+  // =====================================
+  Future<void> openStudentAccount() async {
+    final profile = await ApiService.getStudentProfile();
+
+    if (!mounted) return;
+
+    if (profile == null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const StudentAuthScreen(),
+        ),
+      );
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.school_rounded, color: teal, size: 40),
+              const SizedBox(height: 8),
+              Text(
+                profile["name"]?.toString() ?? "Student",
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              Text(
+                profile["email"]?.toString() ?? "",
+                style: const TextStyle(color: Colors.black54),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.logout),
+                  label: const Text("Log out"),
+                  onPressed: () async {
+                    await FirebaseAuth.instance.signOut();
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =====================================
   // HOSTEL CARD IMAGE (for bottom list)
   // =====================================
   Widget hostelThumb(dynamic hostel) {
@@ -349,6 +409,21 @@ class _UserScreenState extends State<UserScreen> {
 
                   const SizedBox(height: 6),
 
+                  // RATING
+                  if (((hostel['ratingCount'] as num?) ?? 0) > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.star_rounded, color: amber, size: 15),
+                          const SizedBox(width: 2),
+                          Text(
+                            "${hostel['ratingAvg']} (${hostel['ratingCount']})",
+                            style: const TextStyle(fontSize: 12, color: Colors.black54),
+                          ),
+                        ],
+                      ),
+                    ),
                   // RENT
                   Text(
                     "${formatRent(hostel['rent'])} / month",
@@ -570,6 +645,34 @@ class _UserScreenState extends State<UserScreen> {
                                   ),
                                 ],
                               ),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 10),
+
+                        // =====================================
+                        // STUDENT ACCOUNT BUTTON
+                        // =====================================
+                        GestureDetector(
+                          onTap: openStudentAccount,
+                          child: Container(
+                            height: 50,
+                            width: 50,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.2),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.school_outlined,
+                              color: teal,
                             ),
                           ),
                         ),

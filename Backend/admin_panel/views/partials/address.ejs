@@ -1,0 +1,25 @@
+<%#
+  Hostel address line.
+  Params: id, lat, lng, address, addressFull, pending (bool)
+  - Stored address  -> shown immediately (full address on hover)
+  - Missing address -> "Finding address…", filled by partials/address_loader
+  - Bad coordinates -> warning, so admin can reject / ask provider to fix
+%>
+<% const ok = validCoords(lat, lng); %>
+<div class="hostel-address"
+     <% if (ok && !address) { %>data-needs-address="1" data-hostel-id="<%= id %>" data-pending="<%= pending ? 1 : 0 %>"<% } %>
+     title="<%= addressFull || address || '' %>">
+  <span class="addr-icon">📍</span>
+  <span class="addr-text">
+    <% if (!ok) { %>
+      <span class="addr-warn">Invalid location (<%= lat %>, <%= lng %>)</span>
+    <% } else if (address) { %>
+      <%= address %>
+    <% } else { %>
+      <span class="addr-loading">Finding address…</span>
+    <% } %>
+  </span>
+  <% if (ok) { %>
+    <a class="addr-map" href="https://www.google.com/maps?q=<%= lat %>,<%= lng %>" target="_blank" rel="noopener">Map ↗</a>
+  <% } %>
+</div>

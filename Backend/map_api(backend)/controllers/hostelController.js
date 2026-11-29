@@ -1,5 +1,6 @@
 const db = require("../config/firebase");
 const validateHostel = require("../utils/validateHostel");
+const { reverseGeocode } = require("../utils/geocode");
 
 const hostelsRef = db.collection("hostels");
 
@@ -20,8 +21,18 @@ exports.addHostel = async (req, res) => {
       });
     }
 
+    // Readable address from coordinates (null if lookup fails;
+    // admin panel fills it in later)
+    const geo = await reverseGeocode(data.latitude, data.longitude);
+
     const newHostel = {
       ...data,
+
+      address: geo ? geo.address : null,
+      addressFull: geo ? geo.addressFull : null,
+
+      ratingAvg: 0,
+      ratingCount: 0,
 
       // Owner = logged-in provider (never trust email from body)
       email: req.user.email,
@@ -316,6 +327,20 @@ exports.updateHostel = async (req, res) => {
       });
     }
 
+    // Location changed -> look up the new address
+    if (
+      pendingUpdate.latitude !== undefined ||
+      pendingUpdate.longitude !== undefined
+    ) {
+      const current = doc.data();
+      const geo = await reverseGeocode(
+        pendingUpdate.latitude ?? current.latitude,
+        pendingUpdate.longitude ?? current.longitude
+      );
+      pendingUpdate.address = geo ? geo.address : null;
+      pendingUpdate.addressFull = geo ? geo.addressFull : null;
+    }
+
     await docRef.update({
       pendingUpdate: pendingUpdate,
 
@@ -400,6 +425,13 @@ exports.approveHostelEdit = async (req, res) => {
       whatsapp:
         u.whatsapp ?? data.whatsapp,
 
+      // Address (only present when location changed)
+      address:
+        u.address !== undefined ? u.address : (data.address ?? null),
+
+      addressFull:
+        u.addressFull !== undefined ? u.addressFull : (data.addressFull ?? null),
+
       // ================================================
       // CLOUDINARY IMAGES
       // MAXIMUM 3
@@ -436,6 +468,42 @@ exports.approveHostelEdit = async (req, res) => {
       success: false,
       error: err.message
     });
+  }
+};
+
+
+// ======================================================
+// 🔥 FILL MISSING ADDRESSES (admin)
+// POST /hostels/addresses/backfill
+// Looks up up to 8 hostels without an address per call
+// (Nominatim allows 1 request/second). Call again until remaining = 0.
+// ======================================================
+exports.backfillAddresses = async (req, res) => {
+  try {
+    const snapshot = await hostelsRef.get();
+    const missing = snapshot.docs.filter((d) => !d.data().address);
+    const batch = missing.slice(0, 8);
+    const results = [];
+
+    for (const doc of batch) {
+      const h = doc.data();
+      const geo = await reverseGeocode(h.latitude, h.longitude);
+      if (geo) {
+        await doc.ref.update({ address: geo.address, addressFull: geo.addressFull });
+      }
+      results.push({ id: doc.id, name: h.name, address: geo ? geo.address : null });
+      await new Promise((r) => setTimeout(r, 1100));
+    }
+
+    res.status(200).json({
+      success: true,
+      updated: results.filter((r) => r.address).length,
+      remaining: missing.length - batch.length,
+      results
+    });
+  } catch (err) {
+    console.error("Backfill addresses error:", err);
+    res.status(500).json({ success: false, error: err.message });
   }
 };
 

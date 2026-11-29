@@ -369,6 +369,8 @@
                 <div class="info-item">
                   🏢 Name: <strong><%= h.name || "Not specified" %></strong>
                 </div>
+
+                <%- include('partials/address', { id: h.id, lat: h.latitude, lng: h.longitude, address: h.address, addressFull: h.addressFull, pending: false }) %>
                 
                 <div class="info-item">
                   💰 Rent: <strong>Rs <%= h.rent || 0 %></strong>
@@ -395,6 +397,12 @@
                     🏢 Name: 
                     <strong class="changed"><%= h.pendingUpdate.name || h.name || "Not specified" %></strong>
                   </div>
+
+                  <% if (h.pendingUpdate.latitude !== undefined || h.pendingUpdate.longitude !== undefined) { %>
+                    <%- include('partials/address', { id: h.id, lat: h.pendingUpdate.latitude ?? h.latitude, lng: h.pendingUpdate.longitude ?? h.longitude, address: h.pendingUpdate.address, addressFull: h.pendingUpdate.addressFull, pending: true }) %>
+                  <% } else { %>
+                    <div class="info-item">📍 Location: <strong>Unchanged</strong></div>
+                  <% } %>
                   
                   <div class="info-item">
                     💰 Rent: 
@@ -458,5 +466,6 @@
 
   </div>
 
+  <%- include('partials/address_loader') %>
 </body>
 </html>

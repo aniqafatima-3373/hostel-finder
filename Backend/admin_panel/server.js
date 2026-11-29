@@ -26,6 +26,9 @@ const db = admin.firestore();
 
 app.set("view engine", "ejs");
 
+// Helpers available in all views
+app.locals.validCoords = require("./utils/geocode").validCoords;
+
 app.set(
 "views",
 path.join(__dirname, "views")

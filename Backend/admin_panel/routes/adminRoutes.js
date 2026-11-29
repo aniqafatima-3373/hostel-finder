@@ -3,6 +3,7 @@ const router = express.Router();
 const admin = require("firebase-admin");
 
 const db = admin.firestore();
+const { reverseGeocode } = require("../utils/geocode");
 
 // ======================================================
 // LOGIN PAGE
@@ -313,9 +314,28 @@ const hostel = {
 };
 
 
+// Student reviews for this hostel (newest first)
+const reviewSnap = await db
+  .collection("reviews")
+  .where("hostelId", "==", doc.id)
+  .get();
+
+const reviews = reviewSnap.docs
+  .map((r) => {
+    const data = r.data();
+    const created = data.createdAt && data.createdAt.toDate
+      ? data.createdAt.toDate()
+      : new Date(data.createdAt || 0);
+    return { id: r.id, ...data, createdAt: created };
+  })
+  .sort((a, b) => b.createdAt - a.createdAt);
+
+
 res.render("hostel_detail", {
 
-  hostel: hostel
+  hostel: hostel,
+
+  reviews: reviews
 
 });
 
@@ -582,6 +602,16 @@ if (Array.isArray(cleanData.images)) {
 
 }
 
+// Location changed but no new address yet -> clear the old
+// address so it gets looked up again
+if (
+  (cleanData.latitude !== undefined || cleanData.longitude !== undefined) &&
+  !cleanData.address
+) {
+  cleanData.address = null;
+  cleanData.addressFull = null;
+}
+
 
 // ==========================================
 // APPLY CHANGES
@@ -683,6 +713,116 @@ console.log("Reject Edit Error:", err);
 
 res.send("Error rejecting edit");
 
+
+}
+
+});
+
+
+// ======================================================
+// ADDRESS LOOKUP (reverse geocoding)
+// GET /address/:id?pending=0|1
+// Looks up the address from the hostel's coordinates
+// (or its pending edit's coordinates) and saves it,
+// so each hostel is looked up only once.
+// ======================================================
+
+router.get("/address/:id", isAdmin, async (req, res) => {
+
+try {
+
+const docRef = db.collection("hostels").doc(req.params.id);
+
+const doc = await docRef.get();
+
+if (!doc.exists) {
+  return res.status(404).json({ address: null });
+}
+
+const h = doc.data();
+
+const pending = req.query.pending === "1" && h.pendingUpdate;
+
+const lat = pending ? (h.pendingUpdate.latitude ?? h.latitude) : h.latitude;
+
+const lng = pending ? (h.pendingUpdate.longitude ?? h.longitude) : h.longitude;
+
+const geo = await reverseGeocode(lat, lng);
+
+if (geo) {
+  if (pending) {
+    await docRef.update({
+      "pendingUpdate.address": geo.address,
+      "pendingUpdate.addressFull": geo.addressFull
+    });
+  } else {
+    await docRef.update({
+      address: geo.address,
+      addressFull: geo.addressFull
+    });
+  }
+}
+
+res.json(geo || { address: null });
+
+} catch (err) {
+
+console.log("Address Lookup Error:", err);
+
+res.status(500).json({ address: null });
+
+}
+
+});
+
+// ======================================================
+// DELETE STUDENT REVIEW (moderation)
+// POST /delete-review/:reviewId
+// ======================================================
+
+router.post("/delete-review/:reviewId", isAdmin, async (req, res) => {
+
+try {
+
+const reviewRef = db.collection("reviews").doc(req.params.reviewId);
+
+const review = await reviewRef.get();
+
+if (!review.exists) {
+  return res.redirect(req.get("Referrer") || "/dashboard");
+}
+
+const hostelId = review.data().hostelId;
+
+await reviewRef.delete();
+
+// Recalculate hostel rating
+const snap = await db
+  .collection("reviews")
+  .where("hostelId", "==", hostelId)
+  .get();
+
+const ratings = snap.docs.map((d) => Number(d.data().rating) || 0);
+
+const count = ratings.length;
+
+const avg = count
+  ? Math.round((ratings.reduce((a, b) => a + b, 0) / count) * 10) / 10
+  : 0;
+
+const hostelRef = db.collection("hostels").doc(hostelId);
+
+if ((await hostelRef.get()).exists) {
+  await hostelRef.update({ ratingAvg: avg, ratingCount: count });
+}
+
+res.redirect("/hostel-detail/" + hostelId + "#reviews");
+
+} catch (err) {
+
+console.log("Delete Review Error:", err);
+
+res.send("Error deleting review");
 
 }
 
