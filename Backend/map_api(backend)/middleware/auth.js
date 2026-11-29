@@ -24,7 +24,8 @@ async function getProvider(req) {
     const decoded = await admin.auth().verifyIdToken(header.slice(7));
     if (!decoded.email) return null;
     return { uid: decoded.uid, email: decoded.email.toLowerCase() };
-  } catch (err) {
+  }   } catch (err) {
+    console.error("verifyIdToken failed:", err.message);
     return null;
   }
 }
