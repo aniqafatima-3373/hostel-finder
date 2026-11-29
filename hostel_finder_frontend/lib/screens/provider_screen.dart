@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../services/api_service.dart';
+
 class ProviderScreen extends StatefulWidget {
   const ProviderScreen({super.key});
 
@@ -138,6 +140,12 @@ class _ProviderScreenState extends State<ProviderScreen> {
         "$baseUrl/upload/hostel-images",
       ),
     );
+
+    // Login token (backend only accepts uploads from logged-in providers)
+    final auth = await ApiService.authHeaders();
+    if (auth["Authorization"] != null) {
+      request.headers["Authorization"] = auth["Authorization"]!;
+    }
 
     // ==================================================
     // ADD IMAGES
@@ -289,9 +297,7 @@ class _ProviderScreenState extends State<ProviderScreen> {
         Uri.parse(
           "$baseUrl/hostels",
         ),
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: await ApiService.authHeaders(),
         body: jsonEncode(body),
       );
 

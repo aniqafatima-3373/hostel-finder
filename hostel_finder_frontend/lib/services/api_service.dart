@@ -1,8 +1,25 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ApiService {
   static const String baseUrl = "https://hostel-finder-black-pi.vercel.app";
+
+  // ======================================================
+  // 🔐 AUTH HEADERS (logged-in provider's Firebase token)
+  // Backend requires this for add / edit / delete / my hostels / upload
+  // ======================================================
+  static Future<Map<String, String>> authHeaders() async {
+    final headers = {"Content-Type": "application/json"};
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final token = await user.getIdToken();
+      if (token != null) {
+        headers["Authorization"] = "Bearer $token";
+      }
+    }
+    return headers;
+  }
 
   // ======================================================
   // 🔥 GET APPROVED HOSTELS
@@ -31,8 +48,10 @@ class ApiService {
   // ======================================================
   static Future<List<dynamic>> getMyHostels(String email) async {
     try {
+      // Backend gets the email from the login token
       final response = await http.get(
-        Uri.parse("$baseUrl/hostels/my/list?email=$email"),
+        Uri.parse("$baseUrl/hostels/my/list"),
+        headers: await authHeaders(),
       );
 
       if (response.statusCode == 200) {
@@ -54,7 +73,7 @@ class ApiService {
     try {
       final response = await http.get(
         Uri.parse("$baseUrl/hostels/$id"),
-        headers: {"Content-Type": "application/json"},
+        headers: await authHeaders(),
       );
 
       if (response.statusCode == 200) {
@@ -76,6 +95,7 @@ class ApiService {
     try {
       await http.delete(
         Uri.parse("$baseUrl/hostels/$id"),
+        headers: await authHeaders(),
       );
     } catch (e) {
       print("Delete Error: $e");
@@ -106,35 +126,5 @@ class ApiService {
     }
   }
 
-  // ======================================================
-  // 🔥 APPROVE EDIT REQUEST
-  // ======================================================
-  static Future<bool> approveEdit(String id) async {
-    try {
-      final response = await http.patch(
-        Uri.parse("$baseUrl/hostels/approve-edit/$id"),
-      );
-
-      return response.statusCode == 200;
-    } catch (e) {
-      print("Approve Edit Error: $e");
-      return false;
-    }
-  }
-
-  // ======================================================
-  // 🔥 APPROVE NEW HOSTEL
-  // ======================================================
-  static Future<bool> approveHostel(String id) async {
-    try {
-      final response = await http.patch(
-        Uri.parse("$baseUrl/hostels/approve/$id"),
-      );
-
-      return response.statusCode == 200;
-    } catch (e) {
-      print("Approve Error: $e");
-      return false;
-    }
-  }
+  // Approving hostels is admin-only (admin panel), not done from the app.
 }

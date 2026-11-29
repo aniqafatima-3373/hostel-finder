@@ -47,6 +47,7 @@ app.get("/health", (req, res) => {
     "CLOUDINARY_API_SECRET",
     "EMAIL_USER",
     "EMAIL_PASSWORD",
+    "ADMIN_API_KEY",
   ];
   const missing = required.filter((k) => !process.env[k]);
   let firebaseJsonValid = false;

@@ -1,4 +1,5 @@
 const db = require("../config/firebase");
+const validateHostel = require("../utils/validateHostel");
 
 const hostelsRef = db.collection("hostels");
 
@@ -9,32 +10,21 @@ const hostelsRef = db.collection("hostels");
 // ======================================================
 exports.addHostel = async (req, res) => {
   try {
-    const data = req.body;
+    const { data, errors } = validateHostel(req.body || {});
+
+    if (errors.length) {
+      return res.status(400).json({
+        success: false,
+        message: errors[0],
+        errors
+      });
+    }
 
     const newHostel = {
-      name: data.name || "",
+      ...data,
 
-      rent: data.rent || 0,
-
-      category: data.category || "",
-
-      facilities: data.facilities || {},
-
-      latitude: data.latitude || 0,
-
-      longitude: data.longitude || 0,
-
-      whatsapp: data.whatsapp || "",
-
-      email: data.email || "",
-
-      // ================================================
-      // CLOUDINARY IMAGE URLS
-      // MAXIMUM 3 IMAGES
-      // ================================================
-      images: Array.isArray(data.images)
-        ? data.images.slice(0, 3)
-        : [],
+      // Owner = logged-in provider (never trust email from body)
+      email: req.user.email,
 
       // New hostel requires admin approval
       status: "pending",
@@ -99,17 +89,9 @@ exports.getHostels = async (req, res) => {
 exports.getMyHostels = async (req, res) => {
   try {
 
-    const email = req.query.email;
-
-    if (!email) {
-      return res.status(400).json({
-        success: false,
-        message: "Email is required"
-      });
-    }
-
+    // Only the logged-in provider's own hostels
     const snapshot = await hostelsRef
-      .where("email", "==", email)
+      .where("email", "==", req.user.email)
       .get();
 
     const data = snapshot.docs.map((doc) => ({
@@ -172,7 +154,7 @@ exports.getHostelById = async (req, res) => {
       .doc(id)
       .get();
 
-    if (!doc.exists) {
+    if (!doc.exists || !canView(req, doc.data())) {
       return res.status(404).json({
         success: false,
         message: "Hostel not found"
@@ -212,6 +194,13 @@ exports.deleteHostel = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Hostel not found"
+      });
+    }
+
+    if (!req.isAdmin && !isOwner(req, doc.data())) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete your own hostels"
       });
     }
 
@@ -300,24 +289,31 @@ exports.updateHostel = async (req, res) => {
       });
     }
 
-    const { pendingUpdate } = req.body;
+    if (!isOwner(req, doc.data())) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only edit your own hostels"
+      });
+    }
 
-    if (
-      !pendingUpdate ||
-      Object.keys(pendingUpdate).length === 0
-    ) {
+    const { data: pendingUpdate, errors } = validateHostel(
+      (req.body && req.body.pendingUpdate) || {},
+      { partial: true }
+    );
+
+    if (errors.length) {
+      return res.status(400).json({
+        success: false,
+        message: errors[0],
+        errors
+      });
+    }
+
+    if (Object.keys(pendingUpdate).length === 0) {
       return res.status(400).json({
         success: false,
         message: "No changes provided"
       });
-    }
-
-    // ================================================
-    // MAXIMUM 3 IMAGES
-    // ================================================
-    if (Array.isArray(pendingUpdate.images)) {
-      pendingUpdate.images =
-        pendingUpdate.images.slice(0, 3);
     }
 
     await docRef.update({
@@ -442,3 +438,19 @@ exports.approveHostelEdit = async (req, res) => {
     });
   }
 };
+
+
+// ======================================================
+// HELPERS
+// ======================================================
+function isOwner(req, hostel) {
+  return !!(
+    req.user &&
+    hostel.email &&
+    String(hostel.email).toLowerCase() === req.user.email
+  );
+}
+
+function canView(req, hostel) {
+  return hostel.status === "approved" || req.isAdmin || isOwner(req, hostel);
+}
