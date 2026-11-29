@@ -2,6 +2,7 @@
 const express = require("express");
 const multer = require("multer");
 const cloudinary = require("../config/cloudinary");
+const { requireProvider } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -22,8 +23,12 @@ const upload = multer({
       mimetype: file.mimetype,
     });
 
-    // Accept the file
-    cb(null, true);
+    // Only accept images
+    if (file.mimetype && file.mimetype.startsWith("image/")) {
+      return cb(null, true);
+    }
+
+    cb(new Error("Only image files are allowed"));
   },
 });
 
@@ -33,7 +38,21 @@ const upload = multer({
 
 router.post(
   "/hostel-images",
-  upload.array("images", 3),
+  requireProvider,
+  (req, res, next) => {
+    upload.array("images", 3)(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({
+          success: false,
+          message:
+            err.code === "LIMIT_UNEXPECTED_FILE"
+              ? "Maximum 3 images are allowed"
+              : err.message,
+        });
+      }
+      next();
+    });
+  },
 
   async (req, res) => {
     try {

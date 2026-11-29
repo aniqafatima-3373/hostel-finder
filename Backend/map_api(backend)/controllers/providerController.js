@@ -5,6 +5,9 @@ const nodemailer = require("nodemailer");
 const db = require("../config/firebase");
 const codesRef = db.collection("verificationCodes");
 
+const MAX_ATTEMPTS = 5;            // wrong tries allowed per code
+const RESEND_COOLDOWN_MS = 60 * 1000; // 1 code per minute per email
+
 // ======================================================
 // EMAIL CONFIGURATION
 // ======================================================
@@ -47,12 +50,31 @@ exports.sendVerificationCode = async (req, res) => {
     }
 
     // -------------------------------
+    // Cooldown: 1 code per minute
+    // -------------------------------
+
+    const existing = await codesRef
+      .doc(email.toLowerCase())
+      .get();
+
+    if (
+      existing.exists &&
+      existing.data().sentAt &&
+      Date.now() - existing.data().sentAt < RESEND_COOLDOWN_MS
+    ) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait a minute before requesting a new code",
+      });
+    }
+
+    // -------------------------------
     // Generate random 4-digit code
     // -------------------------------
 
-    const code = Math.floor(
-      1000 + Math.random() * 9000
-    ).toString();
+    const code = require("crypto")
+      .randomInt(1000, 10000)
+      .toString();
 
     // Code expires after 5 minutes
     const expiresAt =
@@ -62,6 +84,8 @@ exports.sendVerificationCode = async (req, res) => {
     await codesRef.doc(email.toLowerCase()).set({
       code,
       expiresAt,
+      attempts: 0,
+      sentAt: Date.now(),
     });
 
     // -------------------------------
@@ -190,11 +214,30 @@ exports.verifyVerificationCode = async (
       });
     }
 
+    // Too many wrong tries
+    if ((savedData.attempts || 0) >= MAX_ATTEMPTS) {
+      await codesRef.doc(email.toLowerCase()).delete();
+
+      return res.status(429).json({
+        success: false,
+        message:
+          "Too many wrong attempts. Please request a new code.",
+      });
+    }
+
     // Check code
     if (savedData.code !== code.toString()) {
+      await codesRef.doc(email.toLowerCase()).update({
+        attempts: (savedData.attempts || 0) + 1,
+      });
+
+      const left = MAX_ATTEMPTS - (savedData.attempts || 0) - 1;
+
       return res.status(400).json({
         success: false,
-        message: "Invalid verification code",
+        message: left > 0
+          ? `Invalid verification code. ${left} attempt(s) left.`
+          : "Too many wrong attempts. Please request a new code.",
       });
     }
 

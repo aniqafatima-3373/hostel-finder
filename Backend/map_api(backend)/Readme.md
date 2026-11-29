@@ -78,3 +78,14 @@ DELETE  http://localhost:5000/hostels/:id
 GET     http://localhost:5000/
         (Check if backend is running — No login required)
 
+
+# Security (Vercel env vars)
+
+| Who | Header | Routes |
+|---|---|---|
+| Provider (logged in via Firebase Auth in the app) | `Authorization: Bearer <Firebase ID token>` | POST /hostels, GET /hostels/my/list, PUT /hostels/:id (own), DELETE /hostels/:id (own), POST /upload/hostel-images |
+| Admin | `x-admin-key: <ADMIN_API_KEY>` | GET /hostels/pending/list, PATCH /hostels/approve/:id, PATCH /hostels/approve-edit/:id, DELETE /hostels/:id |
+| Public | none | GET /hostels, GET /hostels/:id (approved only), /provider/send-code, /provider/verify-code |
+
+Env vars: FIREBASE_SERVICE_ACCOUNT, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, EMAIL_USER, EMAIL_PASSWORD, ADMIN_API_KEY.
+Check setup at GET /health.

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
+import '../services/api_service.dart';
+
 import 'provider_dashboard_screen.dart';
 
 class EditHostelScreen extends StatefulWidget {
@@ -210,6 +212,12 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
         "$baseUrl/upload/hostel-images",
       ),
     );
+
+    // Login token (backend only accepts uploads from logged-in providers)
+    final auth = await ApiService.authHeaders();
+    if (auth["Authorization"] != null) {
+      request.headers["Authorization"] = auth["Authorization"]!;
+    }
 
     for (final image in newImages) {
       request.files.add(
@@ -475,10 +483,7 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
         Uri.parse(
           "$baseUrl/hostels/${widget.hostel["id"]}",
         ),
-        headers: {
-          "Content-Type":
-              "application/json",
-        },
+        headers: await ApiService.authHeaders(),
         body: jsonEncode({
           "pendingUpdate":
               pendingUpdate,

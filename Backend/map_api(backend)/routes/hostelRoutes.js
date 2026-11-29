@@ -5,6 +5,16 @@ const router = express.Router();
 const hostelController =
   require("../controllers/hostelController");
 
+const {
+  optionalAuth,
+  requireAdmin,
+  requireProvider,
+  requireProviderOrAdmin
+} = require("../middleware/auth");
+
+// Provider routes: header  Authorization: Bearer <Firebase ID token>
+// Admin routes:    header  x-admin-key: <ADMIN_API_KEY>
+
 
 // ======================================================
 // ADD HOSTEL
@@ -12,6 +22,7 @@ const hostelController =
 // ======================================================
 router.post(
   "/",
+  requireProvider,
   hostelController.addHostel
 );
 
@@ -28,10 +39,11 @@ router.get(
 
 // ======================================================
 // GET MY HOSTELS
-// GET /hostels/my/list?email=provider@gmail.com
+// GET /hostels/my/list  (logged-in provider)
 // ======================================================
 router.get(
   "/my/list",
+  requireProvider,
   hostelController.getMyHostels
 );
 
@@ -42,6 +54,7 @@ router.get(
 // ======================================================
 router.get(
   "/pending/list",
+  requireAdmin,
   hostelController.getPendingHostels
 );
 
@@ -52,6 +65,7 @@ router.get(
 // ======================================================
 router.patch(
   "/approve/:id",
+  requireAdmin,
   hostelController.approveHostel
 );
 
@@ -62,6 +76,7 @@ router.patch(
 // ======================================================
 router.patch(
   "/approve-edit/:id",
+  requireAdmin,
   hostelController.approveHostelEdit
 );
 
@@ -72,6 +87,7 @@ router.patch(
 // ======================================================
 router.get(
   "/:id",
+  optionalAuth,
   hostelController.getHostelById
 );
 
@@ -82,6 +98,7 @@ router.get(
 // ======================================================
 router.put(
   "/:id",
+  requireProvider,
   hostelController.updateHostel
 );
 
@@ -92,6 +109,7 @@ router.put(
 // ======================================================
 router.delete(
   "/:id",
+  requireProviderOrAdmin,
   hostelController.deleteHostel
 );
 
