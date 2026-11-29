@@ -35,7 +35,7 @@ class _ProviderAuthScreenState extends State<ProviderAuthScreen> {
   // ======================================================
 
   // Android Emulator:
-  static const String baseUrl = "https://hostel-finder-fl9tosmhl-fyp-team5.vercel.app";
+  static const String baseUrl = "https://hostel-finder-black-pi.vercel.app";
 
   // ======================================================
   // SHOW MESSAGE

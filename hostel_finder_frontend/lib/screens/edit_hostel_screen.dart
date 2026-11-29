@@ -20,7 +20,7 @@ class EditHostelScreen extends StatefulWidget {
 }
 
 class _EditHostelScreenState extends State<EditHostelScreen> {
-  final String baseUrl = "https://hostel-finder-fl9tosmhl-fyp-team5.vercel.app";
+  final String baseUrl = "https://hostel-finder-black-pi.vercel.app";
 
   bool isLoading = false;
 

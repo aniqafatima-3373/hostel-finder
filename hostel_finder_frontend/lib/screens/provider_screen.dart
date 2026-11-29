@@ -39,7 +39,7 @@ class _ProviderScreenState extends State<ProviderScreen> {
   // ======================================================
 
   final String baseUrl =
-      "https://hostel-finder-fl9tosmhl-fyp-team5.vercel.app";
+      "https://hostel-finder-black-pi.vercel.app";
 
   bool isLoading = false;
 

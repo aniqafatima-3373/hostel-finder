@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  static const String baseUrl = "https://hostel-finder-fl9tosmhl-fyp-team5.vercel.app";
+  static const String baseUrl = "https://hostel-finder-black-pi.vercel.app";
 
   // ======================================================
   // 🔥 GET APPROVED HOSTELS
