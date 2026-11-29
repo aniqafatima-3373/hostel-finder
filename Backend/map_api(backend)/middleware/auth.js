@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const admin = require("firebase-admin");
-require("../config/firebase"); // make sure Firebase is initialized
+const db = require("../config/firebase"); // also makes sure Firebase is initialized
 
 // ------------------------------------------------------
 // Admin: header  x-admin-key: <ADMIN_API_KEY>
@@ -29,6 +29,16 @@ async function getProvider(req) {
   }
 }
 
+// Role from users/{uid} ("student"). Providers have no users doc.
+async function getRole(uid) {
+  try {
+    const doc = await db.collection("users").doc(uid).get();
+    return doc.exists ? doc.data().role || null : null;
+  } catch (err) {
+    return null;
+  }
+}
+
 // Sets req.isAdmin and req.user (if any). Never rejects.
 async function optionalAuth(req, res, next) {
   req.isAdmin = isAdminRequest(req);
@@ -50,6 +60,32 @@ async function requireProvider(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ success: false, message: "Please log in again" });
   }
+  if ((await getRole(req.user.uid)) === "student") {
+    return res.status(403).json({ success: false, message: "Student accounts can't manage hostels" });
+  }
+  next();
+}
+
+// Any logged-in Firebase user (used for student registration)
+async function requireLogin(req, res, next) {
+  req.user = await getProvider(req);
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: "Please log in again" });
+  }
+  next();
+}
+
+// Logged-in student (users/{uid}.role === "student")
+async function requireStudent(req, res, next) {
+  req.user = await getProvider(req);
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: "Please log in as a student to continue" });
+  }
+  const doc = await db.collection("users").doc(req.user.uid).get().catch(() => null);
+  if (!doc || !doc.exists || doc.data().role !== "student") {
+    return res.status(403).json({ success: false, message: "Only student accounts can do this" });
+  }
+  req.student = doc.data();
   next();
 }
 
@@ -60,7 +96,17 @@ async function requireProviderOrAdmin(req, res, next) {
   if (!req.user && !req.isAdmin) {
     return res.status(401).json({ success: false, message: "Please log in again" });
   }
+  if (!req.isAdmin && (await getRole(req.user.uid)) === "student") {
+    return res.status(403).json({ success: false, message: "Student accounts can't manage hostels" });
+  }
   next();
 }
 
-module.exports = { optionalAuth, requireAdmin, requireProvider, requireProviderOrAdmin };
+module.exports = {
+  optionalAuth,
+  requireAdmin,
+  requireProvider,
+  requireProviderOrAdmin,
+  requireLogin,
+  requireStudent,
+};

@@ -4,6 +4,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widgets/reviews_section.dart';
+
 class FilterDetailScreen extends StatefulWidget {
   final dynamic hostel;
 
@@ -580,9 +582,45 @@ class _FilterDetailScreenState
                                 ),
                               ),
 
+                              // ===============================
+                              // RATING
+                              // ===============================
+
+                              if (((widget.hostel["ratingCount"] as num?) ?? 0) > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        color: Color(0xFFF59E0B),
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        "${widget.hostel["ratingAvg"]} (${widget.hostel["ratingCount"]} reviews)",
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
                               const SizedBox(
                                 height: 10,
                               ),
+
+                              // ===============================
+                              // ADDRESS (from coordinates)
+                              // ===============================
+
+                              if ((widget.hostel["address"] ?? "").toString().isNotEmpty)
+                                _info(
+                                  "Address",
+                                  widget.hostel["address"],
+                                ),
 
                               // ===============================
                               // CATEGORY
@@ -995,6 +1033,19 @@ class _FilterDetailScreenState
                             ),
                           ),
                         ),
+
+                        const SizedBox(
+                          height: 16,
+                        ),
+
+                        // =================================
+                        // STUDENT REVIEWS
+                        // =================================
+
+                        if (widget.hostel["id"] != null)
+                          ReviewsSection(
+                            hostelId: widget.hostel["id"].toString(),
+                          ),
 
                         const SizedBox(
                           height: 20,

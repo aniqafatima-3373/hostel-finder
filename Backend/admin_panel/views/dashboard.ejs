@@ -453,6 +453,8 @@
               <%= h.name || "Unnamed Hostel" %>
             </div>
 
+            <%- include('partials/address', { id: h.id, lat: h.latitude, lng: h.longitude, address: h.address, addressFull: h.addressFull, pending: false }) %>
+
             <div class="rent-box">
               <span class="label">Rent</span>
               <span class="amount">Rs <%= h.rent || 0 %> <span>/ month</span></span>
@@ -474,5 +476,6 @@
 
   </div>
 
+  <%- include('partials/address_loader') %>
 </body>
 </html>

@@ -309,6 +309,8 @@
               <%= h.name || "Unnamed Hostel" %>
             </div>
 
+            <%- include('partials/address', { id: h.id, lat: h.latitude, lng: h.longitude, address: h.address, addressFull: h.addressFull, pending: false }) %>
+
             <!-- INFO LIST -->
             <div class="info-list">
               <div class="info-item">
@@ -340,5 +342,6 @@
 
   </div>
 
+  <%- include('partials/address_loader') %>
 </body>
 </html>
