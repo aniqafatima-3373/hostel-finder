@@ -1,11 +1,19 @@
 const admin = require("firebase-admin");
 
-// ONLY ONE FILE
-const serviceAccount = require("./hostel-finder-e4aef-firebase-adminsdk-fbsvc-76ead5cc1d.json");
+// On Vercel: set FIREBASE_SERVICE_ACCOUNT env var to the full JSON of the service account key.
+// Locally: falls back to the JSON key file in this folder (gitignored).
+let serviceAccount;
+if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+  serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+} else {
+  serviceAccount = require("./hostel-finder-e4aef-firebase-adminsdk-fbsvc-76ead5cc1d.json");
+}
 
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-});
+if (!admin.apps.length) {
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+  });
+}
 
 const db = admin.firestore();
 
