@@ -1,11 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import '../widgets/reviews_section.dart';
-
+import '../services/api_service.dart';
 class FilterDetailScreen extends StatefulWidget {
   final dynamic hostel;
 
@@ -15,17 +12,18 @@ class FilterDetailScreen extends StatefulWidget {
   });
 
   @override
-  State<FilterDetailScreen> createState() =>
-      _FilterDetailScreenState();
+  State<FilterDetailScreen> createState() => _FilterDetailScreenState();
 }
 
-class _FilterDetailScreenState
-    extends State<FilterDetailScreen> {
-
-  final PageController pageController =
-      PageController();
+class _FilterDetailScreenState extends State<FilterDetailScreen> {
+  final PageController pageController = PageController();
 
   int currentImageIndex = 0;
+
+  static const dark1 = Color(0xFF111827);
+  static const teal = Color(0xFF0F766E);
+  static const amber = Color(0xFFF59E0B);
+  static const bgGrey = Color(0xFFF1F5F9);
 
   // =====================================
   // GET LOCATION
@@ -69,8 +67,7 @@ class _FilterDetailScreenState
   // =====================================
 
   Future<void> openWhatsApp() async {
-    String phone =
-        widget.hostel["whatsapp"]?.toString() ?? "";
+    String phone = widget.hostel["whatsapp"]?.toString() ?? "";
 
     if (phone.isEmpty) {
       return;
@@ -117,6 +114,257 @@ class _FilterDetailScreenState
   }
 
   // =====================================
+  // UI HELPERS
+  // =====================================
+
+  String formatRent(dynamic rent) {
+    final value = int.tryParse(rent?.toString() ?? '');
+    if (value == null) return rent == null ? '-' : 'Rs $rent';
+
+    final withCommas = value.toString().replaceAllMapped(
+          RegExp(r'\B(?=(\d{3})+(?!\d))'),
+          (m) => ',',
+        );
+
+    return 'Rs $withCommas';
+  }
+
+  String capitalize(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+  IconData facilityIcon(String name) {
+    final n = name.toLowerCase();
+    if (n.contains("wifi") || n.contains("wi-fi")) return Icons.wifi;
+    if (n.contains("mess") || n.contains("meal") || n.contains("food")) {
+      return Icons.restaurant;
+    }
+    if (n == "ac" || n.contains("air")) return Icons.ac_unit;
+    if (n.contains("laundry")) return Icons.local_laundry_service;
+    if (n.contains("parking")) return Icons.local_parking;
+    if (n.contains("security")) return Icons.security;
+    if (n.contains("generator") || n.contains("ups") || n.contains("power")) {
+      return Icons.bolt;
+    }
+    if (n.contains("freezer") || n.contains("fridge")) return Icons.kitchen;
+    return Icons.check_circle_outline;
+  }
+
+  Widget sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          color: dark1,
+        ),
+      ),
+    );
+  }
+
+  Widget backButton() {
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Container(
+        padding: const EdgeInsets.all(9),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.arrow_back,
+          color: Colors.black87,
+          size: 20,
+        ),
+      ),
+    );
+  }
+
+  // =====================================
+  // RATING STARS (from "rating" field)
+  // =====================================
+
+    Widget ratingStars() {
+    final rating = double.tryParse(
+      widget.hostel["rating"]?.toString() ?? "",
+    );
+    final count = (widget.hostel["ratingCount"] as num?)?.toInt() ?? 0;
+
+    return GestureDetector(
+      onTap: openRateSheet,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(5, (i) {
+              final n = i + 1;
+
+              IconData icon;
+
+              if (rating != null && rating >= n) {
+                icon = Icons.star_rounded;
+              } else if (rating != null && rating >= n - 0.5) {
+                icon = Icons.star_half_rounded;
+              } else {
+                icon = Icons.star_border_rounded;
+              }
+
+              return Icon(icon, color: amber, size: 20);
+            }),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            rating == null
+                ? "Tap to rate"
+                : "${rating.toStringAsFixed(1)} ($count)",
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+    // =====================================
+  // RATE HOSTEL (bottom sheet)
+  // =====================================
+
+  Future<void> openRateSheet() async {
+    final id = widget.hostel["id"]?.toString() ?? "";
+    if (id.isEmpty) return;
+
+    int selected = 0;
+    bool sending = false;
+
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheet) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                24,
+                20,
+                24,
+                24 + MediaQuery.of(context).padding.bottom,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    "Rate this hostel",
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: dark1,
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (i) {
+                      final n = i + 1;
+
+                      return GestureDetector(
+                        onTap: () => setSheet(() => selected = n),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Icon(
+                            n <= selected
+                                ? Icons.star_rounded
+                                : Icons.star_border_rounded,
+                            color: amber,
+                            size: 42,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: selected == 0 || sending
+                          ? null
+                          : () async {
+                              setSheet(() => sending = true);
+
+                              final result = await ApiService.rateHostel(
+                                id,
+                                selected,
+                              );
+
+                              if (!mounted) return;
+
+                              Navigator.pop(sheetContext);
+
+                              if (result != null) {
+                                setState(() {
+                                  widget.hostel["rating"] = result["rating"];
+                                  widget.hostel["ratingCount"] =
+                                      result["ratingCount"];
+                                });
+                              }
+
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    result != null
+                                        ? "Thanks for rating!"
+                                        : "Could not save rating",
+                                  ),
+                                ),
+                              );
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: teal,
+                        disabledBackgroundColor: teal.withOpacity(0.35),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: sending
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Text(
+                              "Submit",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+  // =====================================
   // IMAGE SECTION
   // =====================================
 
@@ -128,19 +376,21 @@ class _FilterDetailScreenState
     if (images.isEmpty) {
       return Container(
         width: double.infinity,
-        height: 220,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1F2937),
-          borderRadius: BorderRadius.circular(16),
+        height: 260,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0F766E), Color(0xFF14B8A6)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
         ),
         child: const Column(
-          mainAxisAlignment:
-              MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.image_not_supported,
+              Icons.apartment_rounded,
               color: Colors.white54,
-              size: 55,
+              size: 64,
             ),
             SizedBox(height: 10),
             Text(
@@ -159,927 +409,596 @@ class _FilterDetailScreenState
     // IMAGE CAROUSEL
     // ===================================
 
-    return Column(
-      children: [
+    return SizedBox(
+      width: double.infinity,
+      height: 260,
+      child: Stack(
+        children: [
 
-        SizedBox(
-          width: double.infinity,
-          height: 240,
-          child: ClipRRect(
-            borderRadius:
-                BorderRadius.circular(16),
+          PageView.builder(
+            controller: pageController,
+            itemCount: images.length,
+            onPageChanged: (index) {
+              setState(() {
+                currentImageIndex = index;
+              });
+            },
+            itemBuilder: (context, index) {
+              final imageUrl = images[index];
 
-            child: PageView.builder(
-              controller:
-                  pageController,
+              return Stack(
+                fit: StackFit.expand,
+                children: [
 
-              itemCount:
-                  images.length,
+                  // =================================
+                  // CLOUDINARY IMAGE
+                  // =================================
 
-              onPageChanged: (index) {
-                setState(() {
-                  currentImageIndex =
-                      index;
-                });
-              },
+                  Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
 
-              itemBuilder:
-                  (context, index) {
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) {
+                        return child;
+                      }
 
-                final imageUrl =
-                    images[index];
-
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-
-                    // =================================
-                    // CLOUDINARY IMAGE
-                    // =================================
-
-                    Image.network(
-                      imageUrl,
-                      fit: BoxFit.cover,
-
-                      loadingBuilder:
-                          (
-                        context,
-                        child,
-                        loadingProgress,
-                      ) {
-                        if (loadingProgress ==
-                            null) {
-                          return child;
-                        }
-
-                        return Container(
-                          color:
-                              const Color(
-                            0xFF1F2937,
+                      return Container(
+                        color: const Color(0xFFE5E7EB),
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            color: teal,
                           ),
+                        ),
+                      );
+                    },
 
-                          child:
-                              const Center(
-                            child:
-                                CircularProgressIndicator(
-                              color:
-                                  Colors.white,
-                            ),
-                          ),
-                        );
-                      },
+                    errorBuilder: (context, error, stackTrace) {
+                      debugPrint(
+                        "Hostel image error: $error",
+                      );
 
-                      errorBuilder:
-                          (
-                        context,
-                        error,
-                        stackTrace,
-                      ) {
-                        debugPrint(
-                          "Hostel image error: $error",
-                        );
-
-                        return Container(
-                          color:
-                              const Color(
-                            0xFF1F2937,
-                          ),
-
-                          child:
-                              const Center(
-                            child:
-                                Column(
-                              mainAxisAlignment:
-                                  MainAxisAlignment
-                                      .center,
-                              children: [
-
-                                Icon(
-                                  Icons
-                                      .broken_image,
-                                  color:
-                                      Colors.white54,
-                                  size: 50,
+                      return Container(
+                        color: const Color(0xFFE5E7EB),
+                        child: const Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.broken_image,
+                                color: Colors.black38,
+                                size: 50,
+                              ),
+                              SizedBox(height: 8),
+                              Text(
+                                "Image unavailable",
+                                style: TextStyle(
+                                  color: Colors.black45,
                                 ),
-
-                                SizedBox(
-                                  height: 8,
-                                ),
-
-                                Text(
-                                  "Image unavailable",
-                                  style:
-                                      TextStyle(
-                                    color:
-                                        Colors.white70,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                    // =================================
-                    // DARK GRADIENT
-                    // =================================
-
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-
-                      child:
-                          Container(
-                        height: 70,
-
-                        decoration:
-                            const BoxDecoration(
-                          gradient:
-                              LinearGradient(
-                            begin:
-                                Alignment
-                                    .topCenter,
-                            end:
-                                Alignment
-                                    .bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.black54,
+                              ),
                             ],
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
+                  ),
 
-                    // =================================
-                    // IMAGE NUMBER
-                    // =================================
+                  // =================================
+                  // DARK GRADIENT
+                  // =================================
 
-                    Positioned(
-                      top: 12,
-                      right: 12,
-
-                      child:
-                          Container(
-                        padding:
-                            const EdgeInsets
-                                .symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-
-                        decoration:
-                            BoxDecoration(
-                          color:
-                              Colors.black54,
-
-                          borderRadius:
-                              BorderRadius
-                                  .circular(
-                            20,
-                          ),
-                        ),
-
-                        child: Text(
-                          "${index + 1} / ${images.length}",
-
-                          style:
-                              const TextStyle(
-                            color:
-                                Colors.white,
-                            fontSize: 12,
-                            fontWeight:
-                                FontWeight.w600,
-                          ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      height: 80,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black54,
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                );
-              },
-            ),
+                  ),
+
+                  // =================================
+                  // IMAGE NUMBER
+                  // =================================
+
+                  Positioned(
+                    top: MediaQuery.of(context).padding.top + 10,
+                    right: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        "${index + 1} / ${images.length}",
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
-        ),
 
-        // ===================================
-        // DOT INDICATOR
-        // ===================================
+          // ===================================
+          // DOT INDICATOR
+          // ===================================
 
-        if (images.length > 1)
-          Padding(
-            padding:
-                const EdgeInsets.only(
-              top: 10,
-            ),
+          if (images.length > 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 36,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  images.length,
+                  (index) {
+                    final selected = index == currentImageIndex;
 
-            child: Row(
-              mainAxisAlignment:
-                  MainAxisAlignment.center,
-
-              children:
-                  List.generate(
-                images.length,
-                (index) {
-
-                  final selected =
-                      index ==
-                          currentImageIndex;
-
-                  return AnimatedContainer(
-                    duration:
-                        const Duration(
-                      milliseconds: 200,
-                    ),
-
-                    margin:
-                        const EdgeInsets
-                            .symmetric(
-                      horizontal: 4,
-                    ),
-
-                    width:
-                        selected
-                            ? 22
-                            : 8,
-
-                    height: 8,
-
-                    decoration:
-                        BoxDecoration(
-                      color: selected
-                          ? Colors.white
-                          : Colors.white38,
-
-                      borderRadius:
-                          BorderRadius
-                              .circular(
-                        10,
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      width: selected ? 22 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: selected ? Colors.white : Colors.white54,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final location = getLocation();
 
-    final location =
-        getLocation();
+    final images = getImages();
 
-    final images =
-        getImages();
+    final facilities = widget.hostel["facilities"] ?? {};
 
-    final facilities =
-        widget.hostel["facilities"] ?? {};
+    final whatsapp = widget.hostel["whatsapp"]?.toString() ?? "";
 
-    final whatsapp =
-        widget.hostel["whatsapp"]
-                ?.toString() ??
-            "";
+    final address = (widget.hostel["address"] ?? "").toString();
 
-    return Scaffold(
-      backgroundColor:
-          const Color(0xFF0F172A),
+    final category = (widget.hostel["category"] ?? "-").toString();
+    final isGirls = category.toLowerCase() == "girls";
+    final badgeColor = isGirls ? const Color(0xFFDB2777) : teal;
 
-      // =====================================
-      // APP BAR
-      // =====================================
+    // =====================================
+    // NO LOCATION
+    // =====================================
 
-      appBar: AppBar(
-        backgroundColor:
-            const Color(0xFF111827),
-
-        title: Text(
-          widget.hostel["name"] ??
-              "Hostel Details",
-
-          style:
-              const TextStyle(
-            color: Colors.white,
+    if (location == null) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: backButton(),
+                ),
+              ),
+              const Expanded(
+                child: Center(
+                  child: Text(
+                    "Location not available",
+                    style: TextStyle(
+                      color: Colors.black54,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
+      );
+    }
 
-        iconTheme:
-            const IconThemeData(
-          color: Colors.white,
+    return Scaffold(
+      backgroundColor: Colors.white,
+
+      // =====================================
+      // STICKY WHATSAPP BUTTON
+      // =====================================
+
+      bottomNavigationBar: Container(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          12 + MediaQuery.of(context).padding.bottom,
         ),
-
-        centerTitle: true,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 12,
+              offset: const Offset(0, -3),
+            ),
+          ],
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton.icon(
+            onPressed: whatsapp.isEmpty ? null : openWhatsApp,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF16A34A),
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: Colors.grey.shade300,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(Icons.chat, size: 20),
+            label: const Text(
+              "Chat on WhatsApp",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
       ),
 
       // =====================================
       // BODY
       // =====================================
 
-      body: location == null
-          ? const Center(
-              child: Text(
-                "Location not available",
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
 
-                style: TextStyle(
-                  color:
-                      Colors.white70,
-                  fontSize: 16,
-                ),
-              ),
-            )
+            // =================================
+            // IMAGE + BACK BUTTON
+            // =================================
 
-          : Column(
+            Stack(
               children: [
+                imageSection(images),
 
-                // =================================
-                // SCROLLABLE DETAILS
-                // =================================
+                // ROUNDED OVERLAP
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Container(
+                    height: 24,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                    ),
+                  ),
+                ),
 
-                Expanded(
-                  child:
-                      SingleChildScrollView(
-                    padding:
-                        const EdgeInsets
-                            .all(12),
+                // BACK BUTTON
+                Positioned(
+                  top: MediaQuery.of(context).padding.top + 8,
+                  left: 12,
+                  child: backButton(),
+                ),
+              ],
+            ),
 
-                    child: Column(
+            // =================================
+            // CONTENT
+            // =================================
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+
+                  // CATEGORY BADGE
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      capitalize(category),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // HOSTEL NAME + RATING (right side)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          (widget.hostel["name"] ?? "No Name").toString(),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: dark1,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ratingStars(),
+                    ],
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // ADDRESS (from coordinates)
+                  if (address.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 2),
+                            child: Icon(
+                              Icons.location_on_outlined,
+                              size: 16,
+                              color: Colors.black45,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              address,
+                              style: const TextStyle(
+                                color: Colors.black54,
+                                fontSize: 13,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  // RENT
+                  RichText(
+                    text: TextSpan(
                       children: [
-
-                        // =================================
-                        // IMAGE SECTION
-                        // =================================
-
-                        imageSection(
-                          images,
-                        ),
-
-                        const SizedBox(
-                          height: 14,
-                        ),
-
-                        // =================================
-                        // INFO CARD
-                        // =================================
-
-                        Container(
-                          width:
-                              double.infinity,
-
-                          padding:
-                              const EdgeInsets
-                                  .all(16),
-
-                          decoration:
-                              BoxDecoration(
-                            gradient:
-                                const LinearGradient(
-                              colors: [
-                                Color(
-                                  0xFF111827,
-                                ),
-                                Color(
-                                  0xFF374151,
-                                ),
-                              ],
-                            ),
-
-                            borderRadius:
-                                BorderRadius
-                                    .circular(
-                              16,
-                            ),
-                          ),
-
-                          child:
-                              Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment
-                                    .start,
-
-                            children: [
-
-                              // ===============================
-                              // HOSTEL NAME
-                              // ===============================
-
-                              Text(
-                                widget.hostel[
-                                        "name"] ??
-                                    "No Name",
-
-                                style:
-                                    const TextStyle(
-                                  fontSize:
-                                      22,
-                                  fontWeight:
-                                      FontWeight
-                                          .bold,
-                                  color:
-                                      Colors.white,
-                                ),
-                              ),
-
-                              // ===============================
-                              // RATING
-                              // ===============================
-
-                              if (((widget.hostel["ratingCount"] as num?) ?? 0) > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.star_rounded,
-                                        color: Color(0xFFF59E0B),
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        "${widget.hostel["ratingAvg"]} (${widget.hostel["ratingCount"]} reviews)",
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                              const SizedBox(
-                                height: 10,
-                              ),
-
-                              // ===============================
-                              // ADDRESS (from coordinates)
-                              // ===============================
-
-                              if ((widget.hostel["address"] ?? "").toString().isNotEmpty)
-                                _info(
-                                  "Address",
-                                  widget.hostel["address"],
-                                ),
-
-                              // ===============================
-                              // CATEGORY
-                              // ===============================
-
-                              _info(
-                                "Category",
-                                widget.hostel[
-                                    "category"],
-                              ),
-
-                              // ===============================
-                              // RENT
-                              // ===============================
-
-                              _info(
-                                "Rent",
-                                "Rs ${widget.hostel["rent"]}",
-                              ),
-
-                              const SizedBox(
-                                height: 4,
-                              ),
-
-                              // ===============================
-                              // LATITUDE
-                              // ===============================
-
-                              _info(
-                                "Latitude",
-                                widget.hostel[
-                                    "latitude"],
-                              ),
-
-                              // ===============================
-                              // LONGITUDE
-                              // ===============================
-
-                              _info(
-                                "Longitude",
-                                widget.hostel[
-                                    "longitude"],
-                              ),
-
-                              const SizedBox(
-                                height: 10,
-                              ),
-
-                              // ===============================
-                              // FACILITIES
-                              // ===============================
-
-                              const Text(
-                                "Facilities",
-
-                                style:
-                                    TextStyle(
-                                  color:
-                                      Colors.white,
-                                  fontSize:
-                                      14,
-                                  fontWeight:
-                                      FontWeight
-                                          .bold,
-                                ),
-                              ),
-
-                              const SizedBox(
-                                height: 8,
-                              ),
-
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-
-                                children:
-                                    (facilities
-                                            as Map)
-                                        .entries
-                                        .map<
-                                            Widget>(
-                                  (e) {
-
-                                    final active =
-                                        e.value ==
-                                            true;
-
-                                    return Container(
-                                      padding:
-                                          const EdgeInsets
-                                              .symmetric(
-                                        horizontal:
-                                            10,
-                                        vertical:
-                                            6,
-                                      ),
-
-                                      decoration:
-                                          BoxDecoration(
-                                        color: active
-                                            ? Colors
-                                                .green
-                                                .withOpacity(
-                                                0.2,
-                                              )
-                                            : Colors
-                                                .grey
-                                                .withOpacity(
-                                                0.2,
-                                              ),
-
-                                        borderRadius:
-                                            BorderRadius
-                                                .circular(
-                                          20,
-                                        ),
-
-                                        border:
-                                            Border.all(
-                                          color: active
-                                              ? Colors
-                                                  .green
-                                              : Colors
-                                                  .grey,
-                                        ),
-                                      ),
-
-                                      child:
-                                          Text(
-                                        e.key
-                                            .toString(),
-
-                                        style:
-                                            TextStyle(
-                                          color: active
-                                              ? Colors
-                                                  .green
-                                              : Colors
-                                                  .grey,
-
-                                          fontWeight:
-                                              FontWeight
-                                                  .w600,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ).toList(),
-                              ),
-
-                              const SizedBox(
-                                height: 16,
-                              ),
-
-                              // ===============================
-                              // WHATSAPP
-                              // ===============================
-
-                              GestureDetector(
-                                onTap:
-                                    whatsapp
-                                            .isEmpty
-                                        ? null
-                                        : openWhatsApp,
-
-                                child:
-                                    Container(
-                                  width:
-                                      double.infinity,
-
-                                  padding:
-                                      const EdgeInsets
-                                          .symmetric(
-                                    horizontal:
-                                        10,
-                                    vertical:
-                                        8,
-                                  ),
-
-                                  decoration:
-                                      BoxDecoration(
-                                    color: Colors
-                                        .green
-                                        .withOpacity(
-                                      0.12,
-                                    ),
-
-                                    borderRadius:
-                                        BorderRadius
-                                            .circular(
-                                      10,
-                                    ),
-
-                                    border:
-                                        Border.all(
-                                      color: Colors
-                                          .green
-                                          .withOpacity(
-                                        0.35,
-                                      ),
-                                    ),
-                                  ),
-
-                                  child:
-                                      Row(
-                                    children: [
-
-                                      Container(
-                                        width:
-                                            32,
-                                        height:
-                                            32,
-
-                                        decoration:
-                                            const BoxDecoration(
-                                          color:
-                                              Colors.green,
-                                          shape:
-                                              BoxShape
-                                                  .circle,
-                                        ),
-
-                                        child:
-                                            const Icon(
-                                          Icons
-                                              .chat,
-                                          color:
-                                              Colors.white,
-                                          size:
-                                              18,
-                                        ),
-                                      ),
-
-                                      const SizedBox(
-                                        width:
-                                            10,
-                                      ),
-
-                                      Expanded(
-                                        child:
-                                            Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .start,
-
-                                          children: [
-
-                                            const Text(
-                                              "WhatsApp",
-
-                                              style:
-                                                  TextStyle(
-                                                color:
-                                                    Colors.white70,
-                                                fontSize:
-                                                    12,
-                                              ),
-                                            ),
-
-                                            const SizedBox(
-                                              height:
-                                                  2,
-                                            ),
-
-                                            Text(
-                                              whatsapp
-                                                      .isEmpty
-                                                  ? "Not available"
-                                                  : whatsapp,
-
-                                              style:
-                                                  const TextStyle(
-                                                color:
-                                                    Colors.white,
-                                                fontSize:
-                                                    14,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .w600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-
-                                      if (whatsapp
-                                          .isNotEmpty)
-                                        const Icon(
-                                          Icons
-                                              .open_in_new,
-                                          color:
-                                              Colors.green,
-                                          size:
-                                              20,
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
+                        TextSpan(
+                          text: formatRent(widget.hostel["rent"]),
+                          style: const TextStyle(
+                            color: amber,
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-
-                        const SizedBox(
-                          height: 16,
-                        ),
-
-                        // =================================
-                        // MAP TITLE
-                        // =================================
-
-                        const Align(
-                          alignment:
-                              Alignment
-                                  .centerLeft,
-
-                          child:
-                              Text(
-                            "Location Map",
-
-                            style:
-                                TextStyle(
-                              color:
-                                  Colors.white,
-                              fontSize:
-                                  16,
-                              fontWeight:
-                                  FontWeight
-                                      .bold,
-                            ),
+                        const TextSpan(
+                          text: " / month",
+                          style: TextStyle(
+                            color: Colors.black45,
+                            fontSize: 13,
                           ),
-                        ),
-
-                        const SizedBox(
-                          height: 8,
-                        ),
-
-                        // =================================
-                        // MAP
-                        // =================================
-
-                        SizedBox(
-                          height: 300,
-
-                          child:
-                              ClipRRect(
-                            borderRadius:
-                                BorderRadius
-                                    .circular(
-                              16,
-                            ),
-
-                            child:
-                                FlutterMap(
-                              options:
-                                  MapOptions(
-                                initialCenter:
-                                    location,
-
-                                initialZoom:
-                                    15,
-                              ),
-
-                              children: [
-
-                                // =========================
-                                // MAP
-                                // =========================
-
-                                TileLayer(
-                                  urlTemplate:
-                                      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-
-                                  userAgentPackageName:
-                                      "com.example.hostel_finder_frontend",
-                                ),
-
-                                // =========================
-                                // MARKER
-                                // =========================
-
-                                MarkerLayer(
-                                  markers: [
-
-                                    Marker(
-                                      point:
-                                          location,
-
-                                      width:
-                                          50,
-
-                                      height:
-                                          50,
-
-                                      child:
-                                          const Icon(
-                                        Icons
-                                            .location_on,
-
-                                        color:
-                                            Colors.red,
-
-                                        size:
-                                            40,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(
-                          height: 16,
-                        ),
-
-                        // =================================
-                        // STUDENT REVIEWS
-                        // =================================
-
-                        if (widget.hostel["id"] != null)
-                          ReviewsSection(
-                            hostelId: widget.hostel["id"].toString(),
-                          ),
-
-                        const SizedBox(
-                          height: 20,
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
+
+                  const SizedBox(height: 24),
+
+                  // =================================
+                  // FACILITIES
+                  // =================================
+
+                  sectionTitle("Facilities"),
+
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: (facilities as Map).entries.map<Widget>((e) {
+                      final active = e.value == true;
+
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? teal.withOpacity(0.1)
+                              : Colors.grey.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: active ? teal : Colors.grey,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              facilityIcon(e.key.toString()),
+                              size: 16,
+                              color: active ? teal : Colors.grey,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              capitalize(e.key.toString()),
+                              style: TextStyle(
+                                color: active ? teal : Colors.grey,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // =================================
+                  // WHATSAPP CARD
+                  // =================================
+
+                  GestureDetector(
+                    onTap: whatsapp.isEmpty ? null : openWhatsApp,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: bgGrey,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF16A34A),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.chat,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+
+                          const SizedBox(width: 12),
+
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "WhatsApp",
+                                  style: TextStyle(
+                                    color: Colors.black54,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  whatsapp.isEmpty
+                                      ? "Not available"
+                                      : whatsapp,
+                                  style: const TextStyle(
+                                    color: dark1,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          if (whatsapp.isNotEmpty)
+                            const Icon(
+                              Icons.open_in_new,
+                              color: Color(0xFF16A34A),
+                              size: 20,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // =================================
+                  // LOCATION MAP
+                  // =================================
+
+                  sectionTitle("Location Map"),
+
+                  Text(
+                    "Latitude: ${widget.hostel["latitude"] ?? '-'}   •   "
+                    "Longitude: ${widget.hostel["longitude"] ?? '-'}",
+                    style: const TextStyle(
+                      color: Colors.black45,
+                      fontSize: 12,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  SizedBox(
+                    height: 240,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: FlutterMap(
+                        options: MapOptions(
+                          initialCenter: location,
+                          initialZoom: 15,
+                        ),
+                        children: [
+
+                          TileLayer(
+                            urlTemplate:
+                                "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                            userAgentPackageName:
+                                "com.example.hostel_finder_frontend",
+                          ),
+
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: location,
+                                width: 50,
+                                height: 50,
+                                child: const Icon(
+                                  Icons.location_on,
+                                  color: Colors.red,
+                                  size: 40,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-    );
-  }
-
-  // =====================================
-  // INFO WIDGET
-  // =====================================
-
-  Widget _info(
-    String title,
-    dynamic value,
-  ) {
-    return Padding(
-      padding:
-          const EdgeInsets.only(
-        bottom: 6,
-      ),
-
-      child: Text(
-        "$title: ${value ?? '-'}",
-
-        style:
-            const TextStyle(
-          color: Colors.white70,
-          fontSize: 14,
+          ],
         ),
       ),
     );
@@ -1091,4 +1010,3 @@ class _FilterDetailScreenState
     super.dispose();
   }
 }
-

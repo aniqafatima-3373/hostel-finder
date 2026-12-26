@@ -146,4 +146,23 @@ class ApiService {
       return false;
     }
   }
+    static Future<Map<String, dynamic>?> rateHostel(String id, int stars) async {
+    try {
+      final response = await http.post(
+        Uri.parse("$baseUrl/hostels/$id/rate"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({"rating": stars}),
+      );
+
+      if (response.statusCode == 200) {
+        return Map<String, dynamic>.from(jsonDecode(response.body));
+      }
+
+      print("Rate error: ${response.body}");
+      return null;
+    } catch (e) {
+      print("Rate API Error: $e");
+      return null;
+    }
+  }
 }

@@ -45,6 +45,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
     await Future.delayed(const Duration(milliseconds: 500));
 
+    if (!mounted) return;
+
     setState(() => isSearching = false);
 
     Navigator.push(
@@ -242,209 +244,184 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
+    return Material(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(28),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
         children: [
 
-          // ================= TAP OUTSIDE TO CLOSE =================
-          // (peeche user screen / map thora sa nazar aata hai)
-          Expanded(
-            flex: 1,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.pop(context),
-              child: const SizedBox.expand(),
+          // ================= HANDLE =================
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
 
-          // ================= BOTTOM SHEET =================
+          // ================= HEADER =================
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
+            child: Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.black87),
+                  onPressed: () => Navigator.pop(context),
+                ),
+                const Expanded(
+                  child: Text(
+                    "Search & Filters",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      nameController.clear();
+                      selectedCategory = "All";
+                      selectedPrice = "All";
+                      selectedFacilities.clear();
+                    });
+                  },
+                  child: const Text(
+                    "Reset",
+                    style: TextStyle(
+                      color: teal,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const Divider(height: 1),
+
+          // ================= BODY =================
           Expanded(
-            flex: 5,
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+
+                  // 🔍 SEARCH FIELD
+                  sectionLabel("Hostel name"),
+
+                  TextField(
+                    controller: nameController,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: "Search hostel name...",
+                      hintStyle: const TextStyle(
+                        color: Colors.black38,
+                        fontSize: 14,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        color: Colors.black45,
+                      ),
+                      filled: true,
+                      fillColor: bgGrey,
+                      contentPadding:
+                          const EdgeInsets.symmetric(vertical: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: teal,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // CATEGORY
+                  sectionLabel("Hostel category"),
+                  categorySelector(),
+
+                  const SizedBox(height: 24),
+
+                  // PRICE RANGE
+                  sectionLabel("Monthly rent range"),
+                  priceSelector(),
+
+                  const SizedBox(height: 24),
+
+                  // FACILITIES
+                  sectionLabel("Facilities"),
+                  facilitySelector(),
+                ],
               ),
-              clipBehavior: Clip.antiAlias,
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  children: [
+            ),
+          ),
 
-                    // HANDLE
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-
-                    // ================= HEADER =================
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.close,
-                                color: Colors.black87),
-                            onPressed: () => Navigator.pop(context),
-                          ),
-                          const Expanded(
-                            child: Text(
-                              "Search & Filters",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF111827),
-                              ),
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                nameController.clear();
-                                selectedCategory = "All";
-                                selectedPrice = "All";
-                                selectedFacilities.clear();
-                              });
-                            },
-                            child: const Text(
-                              "Reset",
-                              style: TextStyle(
-                                color: teal,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const Divider(height: 1),
-
-                    // ================= BODY =================
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-
-                            // 🔍 SEARCH FIELD
-                            sectionLabel("Hostel name"),
-
-                            TextField(
-                              controller: nameController,
-                              onChanged: (_) => setState(() {}),
-                              decoration: InputDecoration(
-                                hintText: "Search hostel name...",
-                                hintStyle: const TextStyle(
-                                  color: Colors.black38,
-                                  fontSize: 14,
-                                ),
-                                prefixIcon: const Icon(
-                                  Icons.search,
-                                  color: Colors.black45,
-                                ),
-                                filled: true,
-                                fillColor: bgGrey,
-                                contentPadding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide.none,
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: const BorderSide(
-                                    color: teal,
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 24),
-
-                            // CATEGORY
-                            sectionLabel("Hostel category"),
-                            categorySelector(),
-
-                            const SizedBox(height: 24),
-
-                            // PRICE RANGE
-                            sectionLabel("Monthly rent range"),
-                            priceSelector(),
-
-                            const SizedBox(height: 24),
-
-                            // FACILITIES
-                            sectionLabel("Facilities"),
-                            facilitySelector(),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // ================= SEARCH BUTTON =================
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.06),
-                            blurRadius: 10,
-                            offset: const Offset(0, -3),
-                          ),
-                        ],
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed:
-                              canSearch && !isSearching ? searchNow : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: teal,
-                            disabledBackgroundColor: teal.withOpacity(0.35),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: isSearching
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text(
-                                  "Search",
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                  ],
+          // ================= SEARCH BUTTON =================
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              16 + MediaQuery.of(context).padding.bottom,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, -3),
                 ),
+              ],
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: canSearch && !isSearching ? searchNow : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: teal,
+                  disabledBackgroundColor: teal.withOpacity(0.35),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: isSearching
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Text(
+                        "Search",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
           ),

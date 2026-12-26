@@ -193,35 +193,24 @@ class _UserScreenState extends State<UserScreen> {
   // OPEN SEARCH SCREEN
   // =====================================
    Future<void> openSearchScreen() async {
-    await Navigator.push(
-      context,
-      PageRouteBuilder(
-        opaque: false,
-        barrierDismissible: false,
-        barrierColor: Colors.black54,
-        transitionDuration: const Duration(milliseconds: 300),
-        reverseTransitionDuration: const Duration(milliseconds: 250),
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            const SearchScreen(),
-        transitionsBuilder:
-            (context, animation, secondaryAnimation, child) {
-          return SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 1),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              ),
-            ),
-            child: child,
-          );
-        },
-      ),
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black45,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+          ),
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * 0.85,
+            child: const SearchScreen(),
+          ),
+        );
+      },
     );
   }
-
   // =====================================
   // OPEN PROVIDER LOGIN
   // =====================================
