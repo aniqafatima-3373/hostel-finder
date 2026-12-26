@@ -189,9 +189,8 @@ class _FilterDetailScreenState extends State<FilterDetailScreen> {
     final rating = double.tryParse(
       widget.hostel["rating"]?.toString() ?? "",
     );
-    final count = (widget.hostel["ratingCount"] as num?)?.toInt() ?? 0;
-
-    return GestureDetector(
+    final count = (widget.hostel["ratingVotes"] as num?)?.toInt() ?? 0;
+        return GestureDetector(
       onTap: openRateSheet,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -313,9 +312,9 @@ class _FilterDetailScreenState extends State<FilterDetailScreen> {
 
                               if (result != null) {
                                 setState(() {
-                                  widget.hostel["rating"] = result["rating"];
-                                  widget.hostel["ratingCount"] =
-                                      result["ratingCount"];
+                                   widget.hostel["rating"] = result["rating"];
+                                  widget.hostel["ratingVotes"] =
+                                      result["ratingVotes"];
                                 });
                               }
 
