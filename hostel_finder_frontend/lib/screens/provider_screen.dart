@@ -293,12 +293,23 @@ class _ProviderScreenState extends State<ProviderScreen> {
         "Submitting hostel...",
       );
 
+      final String? token = await user.getIdToken();
+
+      print("ADD HOSTEL BODY: ${jsonEncode(body)}");
+
       final response = await http.post(
         Uri.parse(
           "$baseUrl/hostels",
         ),
-        headers: await ApiService.authHeaders(),
+        headers: {
+          "Content-Type": "application/json",
+          if (token != null) "Authorization": "Bearer $token",
+        },
         body: jsonEncode(body),
+      );
+
+      print(
+        "ADD HOSTEL STATUS: ${response.statusCode} ${response.body}",
       );
 
       if (!mounted) return;
