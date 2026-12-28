@@ -51,7 +51,8 @@ class _FilterHostelScreenState extends State<FilterHostelScreen> {
       // CATEGORY FILTER
       if (widget.category != "All") {
         filtered = filtered.where((h) {
-          return (h["category"] ?? "") == widget.category;
+          return (h["category"] ?? "").toString().toLowerCase() ==
+              widget.category.toLowerCase();
         }).toList();
       }
 
