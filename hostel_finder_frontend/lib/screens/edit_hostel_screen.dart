@@ -1008,6 +1008,13 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
 
+                    // PREVIEW
+                    sectionLabel("Preview for students"),
+
+                    previewCard(),
+
+                    const SizedBox(height: 24),
+
                     // IMAGES
                     imageSection(),
 
@@ -1190,6 +1197,193 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
         ),
       ),
     );
+  }
+
+  // ======================================================
+  // PREVIEW CARD
+  // Shows how students will see the hostel after approval.
+  // Text boxes are watched, so it changes while typing.
+  // ======================================================
+
+  Widget previewCard() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        nameController,
+        rentController,
+        whatsappController,
+      ]),
+      builder: (context, child) {
+        final name = nameController.text.trim();
+        final whatsapp = whatsappController.text.trim();
+
+        // A wrong rent is not sent, so the old rent stays
+        final rent =
+            int.tryParse(rentController.text.trim()) ?? widget.hostel["rent"];
+
+        final badgeColor = category.toLowerCase() == "girls"
+            ? const Color(0xFFDB2777)
+            : teal;
+
+        final available =
+            facilities.keys.where((key) => facilities[key] == true).toList();
+
+        return Container(
+          width: double.infinity,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+
+              // FIRST PHOTO + CATEGORY
+              Stack(
+                children: [
+                  SizedBox(
+                    height: 150,
+                    width: double.infinity,
+                    child: previewPhoto(),
+                  ),
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        capitalize(category),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isEmpty ? "No Name" : name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: dark1,
+                      ),
+                    ),
+
+                    const SizedBox(height: 6),
+
+                    Text(
+                      "Rs ${rent ?? "-"} / month",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFF59E0B),
+                      ),
+                    ),
+
+                    if (whatsapp.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.chat_bubble_outline,
+                            size: 15,
+                            color: Color(0xFF16A34A),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              whatsapp,
+                              style: const TextStyle(
+                                color: Colors.black54,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+
+                    if (available.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: available.map((key) {
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(facilityIcon(key), size: 15, color: teal),
+                              const SizedBox(width: 4),
+                              Text(
+                                key == "ac" ? "AC" : capitalize(key),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ],
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // First saved photo, else first new photo, else a plain picture
+  Widget previewPhoto() {
+    const empty = ColoredBox(
+      color: teal,
+      child: Center(
+        child: Icon(
+          Icons.apartment_rounded,
+          color: Colors.white54,
+          size: 56,
+        ),
+      ),
+    );
+
+    if (existingImages.isNotEmpty) {
+      return Image.network(
+        existingImages.first,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => empty,
+      );
+    }
+
+    if (newImages.isNotEmpty) {
+      return Image.file(
+        File(newImages.first.path),
+        fit: BoxFit.cover,
+      );
+    }
+
+    return empty;
   }
 
   // ======================================================
