@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   static const String baseUrl = "https://hostel-finder-black-pi.vercel.app";
@@ -146,12 +148,33 @@ class ApiService {
       return false;
     }
   }
+
+  // Random ID created once per install, so each device rates a hostel once
+  static Future<String> deviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    var id = prefs.getString("device_id");
+
+    if (id == null) {
+      final random = Random.secure();
+      id = List.generate(
+        16,
+        (_) => random.nextInt(256).toRadixString(16).padLeft(2, "0"),
+      ).join();
+      await prefs.setString("device_id", id);
+    }
+
+    return id;
+  }
+
     static Future<Map<String, dynamic>?> rateHostel(String id, int stars) async {
     try {
       final response = await http.post(
         Uri.parse("$baseUrl/hostels/$id/rate"),
         headers: {"Content-Type": "application/json"},
-        body: jsonEncode({"rating": stars}),
+        body: jsonEncode({
+          "rating": stars,
+          "deviceId": await deviceId(),
+        }),
       );
 
       if (response.statusCode == 200) {

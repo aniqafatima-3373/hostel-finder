@@ -383,11 +383,11 @@
 
       <!-- RATING SUMMARY -->
       <div class="rating-summary">
-        <% if (hostel.ratingCount) { %>
-          <span class="stars"><%= "★".repeat(Math.round(hostel.ratingAvg || 0)) %><%= "☆".repeat(5 - Math.round(hostel.ratingAvg || 0)) %></span>
-          <strong><%= hostel.ratingAvg %></strong> / 5 · <a href="#reviews"><%= hostel.ratingCount %> review<%= hostel.ratingCount === 1 ? "" : "s" %></a>
+        <% if (hostel.ratingVotes) { %>
+          <span class="stars"><%= "★".repeat(Math.round(hostel.rating || 0)) %><%= "☆".repeat(5 - Math.round(hostel.rating || 0)) %></span>
+          <strong><%= hostel.rating %></strong> / 5 · <%= hostel.ratingVotes %> rating<%= hostel.ratingVotes === 1 ? "" : "s" %>
         <% } else { %>
-          <span class="no-rating">No student reviews yet</span>
+          <span class="no-rating">No ratings yet</span>
         <% } %>
       </div>
 
@@ -572,15 +572,13 @@
       <% } %>
     </div>
 
-    <!-- ================= STUDENT REVIEWS CARD ================= -->
+    <!-- ================= STUDENT REVIEWS CARD (older reviews only) ================= -->
+    <% if (reviews.length) { %>
     <div class="card" id="reviews">
       <div class="section-title" style="margin-top: 0;">
         Student Reviews (<%= reviews.length %>)
       </div>
 
-      <% if (reviews.length === 0) { %>
-        <div class="no-data">No reviews yet.</div>
-      <% } else { %>
         <% reviews.forEach(r => { %>
           <div class="review">
             <div class="review-head">
@@ -600,8 +598,8 @@
             <% } %>
           </div>
         <% }) %>
-      <% } %>
     </div>
+    <% } %>
 
     <!-- ================= ACTION BUTTONS CARD ================= -->
     <% if (hostel.status !== "approved") { %>

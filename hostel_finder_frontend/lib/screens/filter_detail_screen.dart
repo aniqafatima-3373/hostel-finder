@@ -321,9 +321,11 @@ class _FilterDetailScreenState extends State<FilterDetailScreen> {
                               ScaffoldMessenger.of(this.context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    result != null
-                                        ? "Thanks for rating!"
-                                        : "Could not save rating",
+                                    result == null
+                                        ? "Could not save rating"
+                                        : result["updated"] == true
+                                            ? "Your rating was updated"
+                                            : "Thanks for rating!",
                                   ),
                                 ),
                               );

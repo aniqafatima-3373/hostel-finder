@@ -2,7 +2,8 @@ const express = require("express");
 
 const router = express.Router();
 
-const db = require("../config/firebase");
+const ratingController =
+  require("../controllers/ratingController");
 
 const hostelController =
   require("../controllers/hostelController");
@@ -132,60 +133,11 @@ router.delete(
 
 
 // ======================================================
-// QUICK STAR RATING (no login)
-// POST /hostels/:id/rate   body: { "rating": 1-5 }
-//
-// Fields written on the hostel document:
-//   rating       -> average (e.g. 4.3)   <- app shows stars from this
-//   ratingSum    -> total of all stars
-//   ratingVotes  -> number of quick ratings
+// STAR RATING (no login)
+// POST /hostels/:id/rate   body: { "rating": 1-5, "deviceId": "..." }
+// One rating per device: rating again replaces the earlier one.
 // ======================================================
-router.post("/:id/rate", async (req, res) => {
-  try {
-    const stars = Number(req.body.rating);
-
-    if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Rating must be 1 to 5" });
-    }
-
-    const ref = db.collection("hostels").doc(req.params.id);
-
-    const result = await db.runTransaction(async (t) => {
-      const snap = await t.get(ref);
-
-      if (!snap.exists) return null;
-
-      const d = snap.data();
-
-      const votes = (Number(d.ratingVotes) || 0) + 1;
-      const sum = (Number(d.ratingSum) || 0) + stars;
-      const avg = Math.round((sum / votes) * 10) / 10;
-
-      t.update(ref, {
-        ratingVotes: votes,
-        ratingSum: sum,
-        rating: avg,
-      });
-
-      return { rating: avg, ratingVotes: votes };
-    });
-
-    if (!result) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Hostel not found" });
-    }
-
-    res.json({ success: true, ...result });
-  } catch (err) {
-    console.error("Rate error:", err);
-    res
-      .status(500)
-      .json({ success: false, message: "Could not save rating" });
-  }
-});
+router.post("/:id/rate", ratingController.rateHostel);
 
 
 // ======================================================

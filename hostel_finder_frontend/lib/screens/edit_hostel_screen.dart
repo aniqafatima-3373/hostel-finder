@@ -40,6 +40,8 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
     "generator": false,
     "freezer": false,
     "parking": false,
+    "ac": false,
+    "laundry": false,
   };
 
   // ======================================================
@@ -447,8 +449,10 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
           jsonEncode(originalImages);
 
       final facilitiesChanged =
-          jsonEncode(facilities) !=
-          jsonEncode(originalFacilities);
+          facilities.entries.any(
+        (e) => e.value !=
+            (originalFacilities[e.key] == true),
+      );
 
       final otherChanges =
           pendingUpdate.keys.any(
@@ -486,7 +490,10 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
         Uri.parse(
           "$baseUrl/hostels/${widget.hostel["id"]}",
         ),
-        headers: await ApiService.authHeaders(),
+        headers: {
+          "Content-Type": "application/json",
+          ...await ApiService.authHeaders(),
+        },
         body: jsonEncode({
           "pendingUpdate":
               pendingUpdate,
@@ -573,6 +580,10 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
         return Icons.kitchen;
       case "parking":
         return Icons.local_parking;
+      case "ac":
+        return Icons.ac_unit;
+      case "laundry":
+        return Icons.local_laundry_service;
       default:
         return Icons.check_circle_outline;
     }
@@ -1074,7 +1085,7 @@ class _EditHostelScreenState extends State<EditHostelScreen> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  capitalize(key),
+                                  key == "ac" ? "AC" : capitalize(key),
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,

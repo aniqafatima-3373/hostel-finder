@@ -34,6 +34,8 @@ class _ProviderScreenState extends State<ProviderScreen> {
     "generator": false,
     "freezer": false,
     "parking": false,
+    "ac": false,
+    "laundry": false,
   };
 
   // ======================================================
@@ -369,6 +371,10 @@ class _ProviderScreenState extends State<ProviderScreen> {
         return Icons.kitchen;
       case "parking":
         return Icons.local_parking;
+      case "ac":
+        return Icons.ac_unit;
+      case "laundry":
+        return Icons.local_laundry_service;
       default:
         return Icons.check_circle_outline;
     }
@@ -691,7 +697,7 @@ class _ProviderScreenState extends State<ProviderScreen> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  capitalize(key),
+                                  key == "ac" ? "AC" : capitalize(key),
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
