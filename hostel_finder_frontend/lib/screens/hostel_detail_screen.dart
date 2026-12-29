@@ -176,6 +176,88 @@ class _HostelDetailScreenState extends State<HostelDetailScreen> {
     );
   }
 
+  // ---------- PHOTOS ----------
+
+  // Shown when there is no photo, or a photo cannot be loaded
+  Widget photoPlaceholder() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [teal, Color(0xFF14B8A6)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Center(
+        child: Icon(
+          Icons.apartment_rounded,
+          color: Colors.white54,
+          size: 80,
+        ),
+      ),
+    );
+  }
+
+  // Swipe left or right to see all photos of the hostel
+  Widget photoGallery(Map h) {
+    final value = getValue(h, "images");
+    final List images = value is List ? value : [];
+
+    if (images.isEmpty) return photoPlaceholder();
+
+    return PageView.builder(
+      itemCount: images.length,
+      itemBuilder: (context, index) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              images[index].toString(),
+              fit: BoxFit.cover,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+
+                return const ColoredBox(
+                  color: bgGrey,
+                  child: Center(
+                    child: CircularProgressIndicator(color: teal),
+                  ),
+                );
+              },
+              errorBuilder: (context, error, stackTrace) =>
+                  photoPlaceholder(),
+            ),
+
+            // PHOTO NUMBER, for example 1 / 3
+            if (images.length > 1)
+              Positioned(
+                right: 16,
+                bottom: 36,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    "${index + 1} / ${images.length}",
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final h = hostelData ?? widget.hostel;
@@ -288,23 +370,10 @@ class _HostelDetailScreenState extends State<HostelDetailScreen> {
                   // ================= HEADER IMAGE AREA =================
                   Stack(
                     children: [
-                      Container(
+                      SizedBox(
                         height: 240,
                         width: double.infinity,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF0F766E), Color(0xFF14B8A6)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.apartment_rounded,
-                            color: Colors.white54,
-                            size: 80,
-                          ),
-                        ),
+                        child: photoGallery(h),
                       ),
 
                       // BACK BUTTON + STATUS BADGE
